@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новогодний квест</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { height: 100%; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse 120% 80% at 50% 0%, #1a3554 0%, #0c1a2c 45%, #060c15 100%);
+    color: #e8e4d8;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+    overflow-x: hidden;
+  }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  #app {
+    position: relative; z-index: 2;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px 24px;
+  }
+  #screen { width: 100%; max-width: 560px; }
+  .question, .final-text, .hint, .letter-char {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 400;
+    color: #f0ece0;
+    line-height: 1.45;
+  }
+  .question { font-size: 26px; margin-bottom: 32px; }
+  .hint { font-size: 20px; margin-bottom: 24px; line-height: 1.55; min-height: 1.5em; }
+  .final-text {
+    font-size: 24px;
+    margin-bottom: 24px;
+    animation: fadeIn .6s ease-out 1.2s both;
+  }
+  form { display: flex; flex-direction: column; gap: 10px; }
+  input {
+    width: 100%;
+    padding: 14px 16px;
+    background: rgba(232, 228, 216, 0.04);
+    border: 1px solid rgba(232, 228, 216, 0.2);
+    color: #e8e4d8;
+    font-size: 16px;
+    font-family: inherit;
+    outline: none;
+    border-radius: 2px;
+    transition: border-color .2s, background .2s;
+  }
+  input:focus { border-color: #c9a227; background: rgba(232, 228, 216, 0.06); }
+  input::placeholder { color: #5a6474; }
+  button {
+    padding: 14px 24px;
+    background: transparent;
+    border: 1px solid #c9a227;
+    color: #c9a227;
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background .2s, color .2s;
+  }
+  button:hover { background: #c9a227; color: #0a1420; }
+  .feedback {
+    margin-top: 14px;
+    font-size: 14px;
+    color: #b06a6a;
+    min-height: 20px;
+    letter-spacing: 0.03em;
+  }
+  .feedback.hint-msg { color: #c9a227; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  .shake { animation: shake .4s; }
+  .restart {
+    margin-top: 20px;
+    font-size: 11px;
+    padding: 8px 16px;
+    border-color: rgba(232, 228, 216, 0.2);
+    color: #8a94a4;
+  }
+  .restart:hover { background: transparent; color: #e8e4d8; border-color: #e8e4d8; }
+
+  .letter-box {
+    margin: 20px 0 28px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .letter-label {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #8a94a4;
+  }
+  .letter-char {
+    font-size: 48px;
+    color: #c9a227;
+    line-height: 1;
+  }
+
+  .word-final {
+    display: flex;
+    justify-content: center;
+    gap: 0.3em;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 44px;
+    color: #c9a227;
+    margin: 20px 0 28px;
+  }
+  .word-final span {
+    display: inline-block;
+    opacity: 0;
+    animation: letterIn .45s ease-out forwards;
+  }
+  @keyframes letterIn {
+    from { opacity: 0; transform: translateY(-10px) scale(0.8); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  #tree {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0.95;
+  }
+  #mute-btn {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 4;
+    padding: 8px 12px;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    border-radius: 2px;
+    background: rgba(10, 20, 32, 0.55);
+    border: 1px solid rgba(232, 228, 216, 0.2);
+    color: #c9a227;
+  }
+  #mute-btn:hover { background: rgba(201, 162, 39, 0.15); color: #e8e4d8; }
+  #mute-btn.muted { color: #5a6474; text-decoration: line-through; border-color: rgba(232, 228, 216, 0.1); }
+  @media (max-width: 600px) {
+    #tree { right: 8px; bottom: 8px; }
+    #tree svg { width: 60px; height: 84px; }
+    .word-final { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<button id="mute-btn" aria-label="Выключить звук">звук</button>
+<div id="tree"></div>
+<div id="app">
+  <main id="screen"></main>
+</div>
+<!-- Положи файл jingle-bells.mp3 рядом с index.html. Если имя другое — поменяй src. -->
+<audio id="bgm" src="jingle-bells.mp3" loop preload="auto"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<script>
+const cards = [
+  {
+    id: 1,
+    code: null,
+    question: "Летит — молчит, лежит — молчит. Когда умрёт, тогда заревёт.",
+    answer: "снег",
+    hint: "Следующая карточка — в комнате Темки. За подставкой."
+  },
+  {
+    id: 2,
+    code: "Пятёрка",
+    question: "Белая звезда с неба упала — на ладони не стало.",
+    answer: ["снежинка", "снежинки"],
+    hint: "Рядом, под батареей."
+  },
+  {
+    id: 3,
+    code: "Горячо",
+    question: "Сколько раз жители России могут официально встретить Новый год?",
+    answer: ["11", "одиннадцать"],
+    hint: "Первый том Пушкина, произведение «Земля и море»."
+  },
+  {
+    id: 4,
+    code: "Литература",
+    question: "Не куст, а с листочками, не рубашка, а сшита, не человек, а рассказывает.",
+    answer: ["книга", "книжка"],
+    hint: null
+  }
+];
+
+const finalText = "Подарок ждёт здесь же, под ёлкой.";
+const secretWord = "ЗИМА"; // 4 буквы — по одной за каждую карточку
+
+const easterEggs = {
+  "снег": "Уже теплее.",
+  "дед мороз": "Он бы оценил, но не он.",
+  "новый год": "Слишком общее.",
+  "елка": "Мимо.",
+  "подарок": "Не всё так просто."
+};
+
+const STORAGE_KEY = 'ny-quest-v4';
+let state = loadState();
+let attempts = 0;
+let userMuted = false;
+let audioStarted = false;
+
+const bgm = document.getElementById('bgm');
+if (bgm) bgm.volume = 0.35;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { card: 0, solved: false };
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function resetState() {
+  state = { card: 0, solved: false };
+  attempts = 0;
+  saveState();
+}
+
+function normalize(s) {
+  return String(s).toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]/g, '');
+}
+function matches(input, expected) {
+  const n = normalize(input);
+  if (Array.isArray(expected)) return expected.some(e => normalize(e) === n);
+  return normalize(expected) === n;
+}
+
+/* --- Звуки (синтез) -------------------------------------------- */
+function getAudio() {
+  if (!window.__ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    window.__ac = new AC();
+  }
+  return window.__ac;
+}
+function playFanfare() {
+  if (userMuted) return;
+  try {
+    const ac = getAudio();
+    const now = ac.currentTime;
+    const notes = [[523.25, 0], [659.25, 0.14], [783.99, 0.28], [1046.5, 0.42]];
+    notes.forEach(([freq, t]) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, now + t);
+      g.gain.linearRampToValueAtTime(0.12, now + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.7);
+      o.connect(g).connect(ac.destination);
+      o.start(now + t);
+      o.stop(now + t + 0.8);
+    });
+  } catch (e) {}
+}
+function playWrong() {
+  if (userMuted) return;
+  try {
+    const ac = getAudio();
+    const now = ac.currentTime;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(200, now);
+    o.frequency.exponentialRampToValueAtTime(120, now + 0.25);
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    o.connect(g).connect(ac.destination);
+    o.start(now);
+    o.stop(now + 0.35);
+  } catch (e) {}
+}
+function vibrate(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+
+/* --- Фоновая музыка -------------------------------------------- */
+function startMusic() {
+  if (!bgm || userMuted) return;
+  bgm.play().catch(() => {});
+}
+function setMuted(muted) {
+  userMuted = muted;
+  if (bgm) {
+    if (muted) bgm.pause();
+    else bgm.play().catch(() => {});
+  }
+  updateMuteBtn();
+}
+function updateMuteBtn() {
+  const btn = document.getElementById('mute-btn');
+  if (!btn) return;
+  if (userMuted) {
+    btn.classList.add('muted');
+    btn.textContent = 'выкл';
+    btn.setAttribute('aria-label', 'Включить звук');
+  } else {
+    btn.classList.remove('muted');
+    btn.textContent = 'звук';
+    btn.setAttribute('aria-label', 'Выключить звук');
+  }
+}
+
+/* --- Конфетти -------------------------------------------------- */
+function fireConfetti() {
+  if (typeof confetti !== 'function') return;
+  const colors = ['#c9a227', '#e8e4d8', '#8fa9c4', '#b08a3e'];
+  confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, colors, scalar: 0.9, ticks: 180 });
+  setTimeout(() => confetti({ particleCount: 40, spread: 100, origin: { y: 0.4 }, colors, scalar: 0.7 }), 200);
+}
+function fireFinalSalute() {
+  if (typeof confetti !== 'function') return;
+  const colors = ['#c9a227', '#e8e4d8', '#8fa9c4', '#b08a3e', '#d4b25e'];
+  const bursts = [
+    { x: 0.2, y: 0.5, count: 70, delay: 0 },
+    { x: 0.8, y: 0.5, count: 70, delay: 180 },
+    { x: 0.5, y: 0.4, count: 90, delay: 360 },
+    { x: 0.3, y: 0.6, count: 60, delay: 540 },
+    { x: 0.7, y: 0.6, count: 60, delay: 700 }
+  ];
+  bursts.forEach(b => {
+    setTimeout(() => {
+      confetti({ particleCount: b.count, spread: 90, origin: { x: b.x, y: b.y }, colors, scalar: 0.9, ticks: 220 });
+    }, b.delay);
+  });
+}
+
+function typewrite(el, text, speed = 28) {
+  el.textContent = '';
+  let i = 0;
+  const tick = () => {
+    if (i >= text.length) return;
+    el.textContent += text[i++];
+    setTimeout(tick, speed);
+  };
+  tick();
+}
+
+/* --- Ёлка-прогресс --------------------------------------------- */
+function renderTree() {
+  const tree = document.getElementById('tree');
+  const litCount = state.card + (state.solved ? 1 : 0);
+  const ornaments = [
+    { cx: 50, cy: 38 },
+    { cx: 34, cy: 68 },
+    { cx: 66, cy: 68 },
+    { cx: 26, cy: 102 }
+  ];
+  const svgNS = 'http://www.w3.org/2000/svg';
+  tree.innerHTML = '';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 140');
+  svg.setAttribute('width', '80');
+  svg.setAttribute('height', '112');
+  svg.innerHTML = `
+    <defs>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="2" result="b"/>
+        <feMerge>
+          <feMergeNode in="b"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+    </defs>
+    <polygon points="50,8 20,58 80,58" fill="#173a24"/>
+    <polygon points="50,38 14,94 86,94" fill="#133020"/>
+    <polygon points="50,68 8,124 92,124" fill="#0f2618"/>
+    <rect x="44" y="124" width="12" height="12" fill="#3a2a1a"/>
+  `;
+  ornaments.forEach((o, i) => {
+    const c = document.createElementNS(svgNS, 'circle');
+    c.setAttribute('cx', o.cx);
+    c.setAttribute('cy', o.cy);
+    c.setAttribute('r', 4.5);
+    if (i < litCount) {
+      c.setAttribute('fill', '#e8c14a');
+      c.setAttribute('filter', 'url(#glow)');
+    } else {
+      c.setAttribute('fill', '#2a3a2a');
+    }
+    svg.appendChild(c);
+  });
+  tree.appendChild(svg);
+}
+
+/* --- Рендер ---------------------------------------------------- */
+const screenEl = document.getElementById('screen');
+
+function render() {
+  screenEl.innerHTML = '';
+  renderTree();
+  const idx = state.card;
+  if (state.solved) {
+    if (idx >= cards.length - 1) renderFinal();
+    else renderSuccess(idx);
+  } else {
+    renderTask(idx);
+  }
+}
+
+function renderTask(idx) {
+  const card = cards[idx];
+  attempts = 0;
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="question">${card.question}</div>
+    <form id="answer-form">
+      <input type="text" id="answer-input" placeholder="Ответ"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit">Проверить</button>
+    </form>
+    <div class="feedback" id="feedback"></div>
+  `;
+  screenEl.appendChild(wrap);
+
+  const form = wrap.querySelector('#answer-form');
+  const input = wrap.querySelector('#answer-input');
+  const feedback = wrap.querySelector('#feedback');
+  input.focus();
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = input.value.trim();
+    if (!val) return;
+
+    if (matches(val, card.answer)) {
+      playFanfare();
+      fireConfetti();
+      vibrate(60);
+      state.solved = true;
+      saveState();
+      render();
+      return;
+    }
+
+    attempts++;
+    playWrong();
+    vibrate([30, 40, 30]);
+
+    const egg = easterEggs[normalize(val)];
+    let msg;
+    if (egg) {
+      msg = egg;
+      feedback.classList.remove('hint-msg');
+    } else if (attempts === 3) {
+      const ans = Array.isArray(card.answer) ? card.answer[0] : card.answer;
+      msg = `Подсказка: ответ начинается на «${ans[0].toUpperCase()}», букв — ${normalize(ans).length}.`;
+      feedback.classList.add('hint-msg');
+    } else {
+      msg = 'Не то. Попробуй ещё.';
+      feedback.classList.remove('hint-msg');
+    }
+    feedback.textContent = msg;
+
+    wrap.classList.remove('shake');
+    void wrap.offsetWidth;
+    wrap.classList.add('shake');
+    input.select();
+  });
+}
+
+function renderSuccess(idx) {
+  const card = cards[idx];
+  const next = cards[idx + 1];
+  attempts = 0;
+  const letter = secretWord[idx] || '';
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="hint" id="hint-text"></div>
+    <div class="letter-box">
+      <div class="letter-label">Твоя буква</div>
+      <div class="letter-char">${letter}</div>
+    </div>
+    <form id="code-form">
+      <input type="text" id="code-input" placeholder="Код"
+             autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button type="submit">Открыть</button>
+    </form>
+    <div class="feedback" id="feedback"></div>
+  `;
+  screenEl.appendChild(wrap);
+
+  const form = wrap.querySelector('#code-form');
+  const input = wrap.querySelector('#code-input');
+  const feedback = wrap.querySelector('#feedback');
+  const hintEl = wrap.querySelector('#hint-text');
+
+  typewrite(hintEl, card.hint);
+  input.focus();
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = input.value.trim();
+    if (!val) return;
+
+    if (matches(val, next.code)) {
+      state.card = idx + 1;
+      state.solved = false;
+      saveState();
+      playFanfare();
+      render();
+      return;
+    }
+
+    attempts++;
+    playWrong();
+    vibrate([30, 40, 30]);
+
+    let msg;
+    if (attempts === 3) {
+      const c = normalize(next.code);
+      msg = `Подсказка: код начинается на «${c[0].toUpperCase()}», символов — ${c.length}.`;
+      feedback.classList.add('hint-msg');
+    } else {
+      msg = 'Код не подходит.';
+      feedback.classList.remove('hint-msg');
+    }
+    feedback.textContent = msg;
+
+    wrap.classList.remove('shake');
+    void wrap.offsetWidth;
+    wrap.classList.add('shake');
+    input.select();
+  });
+}
+
+function renderFinal() {
+  const letters = secretWord.split('').map((ch, i) =>
+    `<span style="animation-delay: ${(i * 0.25).toFixed(2)}s">${ch}</span>`
+  ).join('');
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="word-final">${letters}</div>
+    <div class="final-text">${finalText}</div>
+    <button class="restart" id="restart">Пройти заново</button>
+  `;
+  screenEl.appendChild(wrap);
+
+  wrap.querySelector('#restart').addEventListener('click', () => {
+    resetState();
+    render();
+  });
+
+  playFanfare();
+  fireFinalSalute();
+}
+
+/* --- Снег ------------------------------------------------------ */
+(function initSnow() {
+  const canvas = document.getElementById('snow');
+  const ctx = canvas.getContext('2d');
+  let flakes = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  for (let i = 0; i < 80; i++) {
+    flakes.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.4 + 0.5,
+      vy: Math.random() * 0.5 + 0.2,
+      vx: Math.random() * 0.3 - 0.15
+    });
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    for (const f of flakes) {
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+      f.y += f.vy;
+      f.x += f.vx;
+      if (f.y > canvas.height) { f.y = -5; f.x = Math.random() * canvas.width; }
+      if (f.x > canvas.width) f.x = 0;
+      if (f.x < 0) f.x = canvas.width;
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+/* --- Разблокировка звука при первом касании -------------------- */
+function ensureAudioStarted() {
+  if (audioStarted) return;
+  audioStarted = true;
+  startMusic();
+}
+['click', 'keydown', 'touchstart'].forEach(ev => {
+  document.addEventListener(ev, ensureAudioStarted, { once: true, passive: true });
+});
+
+/* --- Кнопка звука ---------------------------------------------- */
+const muteBtn = document.getElementById('mute-btn');
+updateMuteBtn();
+muteBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setMuted(!userMuted);
+  if (!audioStarted) ensureAudioStarted();
+});
+
+/* --- Старт ----------------------------------------------------- */
+render();
+</script>
+</body>
+</html>
